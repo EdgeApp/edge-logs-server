@@ -17,8 +17,10 @@ import { forkChildren } from 'edge-server-tools'
 import express from 'express'
 import nano, { MangoSelector } from 'nano'
 
+import { checkLogin } from './checkLogin'
 import { logger } from './client/util'
 import { config } from './config'
+import { isSafeCouchId } from './couchId'
 import { slackPoster } from './postToSlack'
 import { checkForKeys } from './util'
 
@@ -149,11 +151,6 @@ const asFindLogsReq = asObject({
   userName: asOptional(asString)
 })
 
-const asLoginReq = asObject({
-  _id: asString,
-  authKey: asString
-})
-
 const nanoDb = nano(config.couchDbFullpath)
 const limit = config.payloadLimitMb
 
@@ -238,9 +235,7 @@ function api(): void {
       loginData.loginPassword = req.cookies?.loginPassword
     const { loginUser, loginPassword } = loginData
     try {
-      const loginDoc = await logsLogin.get(loginUser as string)
-      const cleanLogin = asLoginReq(loginDoc)
-      if (cleanLogin.authKey !== loginPassword) throw new Error()
+      await checkLogin(logsLogin, loginUser, loginPassword)
       logger(`login: ${loginData.loginUser as string}`)
       res.cookie('loginUser', loginUser)
       res.cookie('loginPassword', loginPassword)
@@ -262,6 +257,11 @@ function api(): void {
       if (query.withData === 'true') withData = true
     } catch (e) {
       res.status(400).send(`Missing Request fields.`)
+      return
+    }
+
+    if (!isSafeCouchId(_id)) {
+      res.status(400).send(`Invalid _id.`)
       return
     }
 
