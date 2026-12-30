@@ -18,6 +18,8 @@ describe('checkLogin', function () {
     couch = createServer((req, res) => {
       couchRequests.push(`${req.method ?? ''} ${req.url ?? ''}`)
       res.setHeader('content-type', 'application/json')
+      // Before Node 19, `close` waits for idle connections:
+      res.setHeader('connection', 'close')
       if (req.url === '/logs_login/operator') {
         res.end(JSON.stringify({ _id: 'operator', authKey: 'hunter2' }))
       } else {
